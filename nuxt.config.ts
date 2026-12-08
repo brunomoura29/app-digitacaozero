@@ -20,6 +20,18 @@ export default defineNuxtConfig({
     storageKey: 'digitacaozero-theme'
   },
 
+  app: {
+    head: {
+      // ícone "AZ" da logo nas cores do projeto (fundo #191E24, Z e raio #7FD7AB)
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'icon', type: 'image/png', href: '/favicon-32x32.png', sizes: '32x32' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' }
+      ],
+      meta: [{ name: 'theme-color', content: '#191E24' }]
+    }
+  },
+
   css: ['~/assets/css/tailwind.css'],
 
   tailwindcss: {
