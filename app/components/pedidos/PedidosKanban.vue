@@ -2,7 +2,12 @@
   <!-- Ocupa a altura que a página der (h-full): as colunas vão até o fim da tela e cada uma
        rola os próprios cards. Na largura, dividem o espaço por igual com mínimo de 16rem —
        abaixo disso o quadro rola na horizontal. -->
-  <div class="flex h-full gap-4 overflow-x-auto pb-2">
+  <!-- a barra de rolagem nativa fica escondida: quem rola na horizontal é a barra fixa no rodapé (abaixo) -->
+  <div
+    ref="quadroEl"
+    class="flex h-full gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    @scroll="sincronizarDoQuadro"
+  >
     <section
       v-for="col in colunas"
       :key="col.status"
@@ -85,6 +90,21 @@
       </div>
     </section>
   </div>
+
+  <!--
+    Barra horizontal fixa no rodapé da tela (#dashboard-footer do layout): sempre visível, mesmo
+    com a página rolada. Espelha a largura do quadro e as duas rolam juntas. Só aparece quando o
+    quadro não cabe na largura.
+  -->
+  <ClientOnly>
+    <Teleport to="#dashboard-footer">
+      <div v-show="larguraTotal > larguraVisivel + 1" class="border-t border-shift3-border bg-shift3-bg-card px-6 py-1.5">
+        <div ref="barraEl" class="overflow-x-auto" @scroll="sincronizarDaBarra">
+          <div class="h-px" :style="{ width: `${larguraTotal}px` }" />
+        </div>
+      </div>
+    </Teleport>
+  </ClientOnly>
 </template>
 
 <script setup lang="ts">
@@ -115,6 +135,49 @@ interface Coluna {
 }
 
 const props = withDefaults(defineProps<Props>(), { podeMover: false, podeExcluir: false, destaque: null })
+
+// ───── barra de rolagem horizontal fixa no rodapé ─────
+const quadroEl = ref<HTMLElement | null>(null)
+const barraEl = ref<HTMLElement | null>(null)
+const larguraTotal = ref(0)
+const larguraVisivel = ref(0)
+function medir() {
+  const quadro = quadroEl.value
+  if (!quadro) return
+  larguraTotal.value = quadro.scrollWidth
+  larguraVisivel.value = quadro.clientWidth
+  // a barra tem o padding do rodapé: mesma proporção de rolagem se a largura dela for a do quadro
+  if (barraEl.value) barraEl.value.style.width = `${quadro.clientWidth}px`
+}
+
+/** Copia a posição de um lado pro outro — se já está igual, não mexe (é isso que evita o vaivém). */
+function copiarScroll(de: HTMLElement | null, para: HTMLElement | null) {
+  if (!de || !para || Math.abs(para.scrollLeft - de.scrollLeft) < 1) return
+  para.scrollLeft = de.scrollLeft
+}
+const sincronizarDoQuadro = () => copiarScroll(quadroEl.value, barraEl.value)
+const sincronizarDaBarra = () => copiarScroll(barraEl.value, quadroEl.value)
+
+let observador: ResizeObserver | null = null
+onMounted(() => {
+  medir()
+  observador = new ResizeObserver(medir)
+  if (quadroEl.value) {
+    observador.observe(quadroEl.value)
+    for (const filho of Array.from(quadroEl.value.children)) observador.observe(filho)
+  }
+  window.addEventListener('resize', medir)
+  // a barra só existe depois do ClientOnly montar
+  nextTick(() => {
+    medir()
+    sincronizarDoQuadro()
+  })
+})
+onBeforeUnmount(() => {
+  observador?.disconnect()
+  window.removeEventListener('resize', medir)
+})
+watch(barraEl, () => medir())
 
 const colunasEl: Partial<Record<StatusPedido, HTMLElement>> = {}
 onMounted(() => {

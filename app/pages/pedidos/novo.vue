@@ -1,6 +1,6 @@
 <template>
   <div class="mx-auto max-w-4xl pb-8">
-    <BaseStepper :steps="ETAPAS_LABEL" :atual="indiceEtapa" class="mb-8" />
+    <BaseStepper :steps="etapasLabel" :atual="indiceEtapa" class="mb-8" />
 
     <!-- ───── Etapa 1: importar ───── -->
     <div v-if="etapa === 'upload'" class="space-y-8">
@@ -15,7 +15,11 @@
       />
 
       <template v-else>
-        <p class="text-sm text-shift3-text-secondary">
+        <p v-if="manual" class="text-sm text-shift3-text-secondary">
+          Escolha o cliente e digite os itens na próxima tela — bom pra pedidos com poucos itens, sem arquivo. A
+          fábrica e a tabela de preço vêm do cadastro do cliente.
+        </p>
+        <p v-else class="text-sm text-shift3-text-secondary">
           Escolha o cliente, o template e o documento — foto, PDF ou a planilha do jeito que a loja mandou. Na
           planilha, a IA entende o formato na primeira vez e o sistema lembra dele nas próximas deste cliente.
         </p>
@@ -26,12 +30,14 @@
             <ClientesClientePicker v-model="clienteId" />
 
             <div>
-              <label class="mb-1 block text-sm font-medium text-shift3-text">Template *</label>
+              <label class="mb-1 block text-sm font-medium text-shift3-text">
+                Template<template v-if="manual"> <span class="font-normal text-shift3-text-muted">(opcional)</span></template><template v-else> *</template>
+              </label>
               <select
                 v-model="modeloId"
                 class="w-full rounded-default border border-shift3-input-border bg-shift3-input px-3 py-2 text-sm text-shift3-text outline-none transition focus:border-shift3-green focus:ring-2 focus:ring-shift3-green/20"
               >
-                <option :value="null" disabled>Selecione um template</option>
+                <option :value="null" :disabled="!manual">{{ manual ? 'Sem template' : 'Selecione um template' }}</option>
                 <option v-for="m in modelosAtivos" :key="m.id" :value="m.id">{{ m.nome }}</option>
               </select>
               <p v-if="!modelosAtivos.length && !modelos.carregando.value" class="mt-1 text-xs text-shift3-text-muted">
@@ -80,12 +86,17 @@
           </div>
 
           <BaseUpload
+            v-if="!manual"
             v-model="arquivos"
             :multiple="false"
             accept=".pdf,image/*,.xlsx,.xls,.csv"
             :max-size-mb="20"
             hint="PDF, foto ou planilha (XLSX/CSV) do pedido — até 20 MB"
           />
+
+          <p v-if="manual && modeloAtual?.schema.campos.length" class="text-xs text-shift3-text-muted">
+            Com template, os campos extras dele (ex.: transportadora, prazo) aparecem pra preencher na próxima tela.
+          </p>
 
           <div v-if="ehPlanilhaAtual">
             <label for="instrucoes-pedido" class="mb-1 block text-sm font-medium text-shift3-text">
@@ -112,7 +123,17 @@
             <div class="border-t border-shift3-border bg-shift3-bg-card px-6 py-4">
               <div class="mx-auto flex max-w-4xl items-center gap-3">
                 <BaseButton
-                  v-if="ehPlanilhaAtual"
+                  v-if="manual"
+                  type="button"
+                  variant="primary"
+                  icon-left="heroicons:pencil-square"
+                  :disabled="!podeProcessar"
+                  @click="iniciarManual"
+                >
+                  Digitar itens
+                </BaseButton>
+                <BaseButton
+                  v-else-if="ehPlanilhaAtual"
                   type="button"
                   variant="primary"
                   icon-left="heroicons:table-cells"
@@ -423,8 +444,15 @@ const ORIGENS_LAYOUT = {
   }
 }
 
+/** Pedido digitado à mão (botão "Pedido manual" da lista): sem arquivo, template opcional, direto pros itens. */
+const route = useRoute()
+const manual = computed(() => route.query.modo === 'manual')
+const etapasLabel = computed(() => (manual.value ? ['Cliente', 'Itens'] : ETAPAS_LABEL))
+
 const etapa = ref<'upload' | 'mapeamento' | 'revisao'>('upload')
-const indiceEtapa = computed(() => ({ upload: 0, mapeamento: 1, revisao: 2 })[etapa.value])
+const indiceEtapa = computed(() =>
+  manual.value ? (etapa.value === 'revisao' ? 1 : 0) : { upload: 0, mapeamento: 1, revisao: 2 }[etapa.value]
+)
 const modeloId = ref<string | null>(null)
 const clienteId = ref<string | null>(null)
 const fabricaId = ref<string | null>(null)
@@ -462,8 +490,8 @@ const faltando = computed(() =>
     !clienteId.value && 'cliente',
     statusPadroes.value === 'carregando' && 'carregando o cadastro do cliente',
     (clienteSemPadrao.value || statusPadroes.value === 'erro') && 'fábrica e tabela no cadastro do cliente',
-    !modeloId.value && 'template',
-    !arquivos.value.length && 'arquivo'
+    !manual.value && !modeloId.value && 'template',
+    !manual.value && !arquivos.value.length && 'arquivo'
   ]
     .filter(Boolean)
     .join(', ')
@@ -797,6 +825,31 @@ async function confirmarMapeamento() {
     toast.error('Não foi possível carregar os produtos pra pré-selecionar — selecione manualmente.')
   } finally {
     vinculando.value = false
+  }
+  etapa.value = 'revisao'
+}
+
+/** Modo manual: vai direto pros itens com uma linha em branco — escolher o produto preenche o resto. */
+function iniciarManual() {
+  if (!podeProcessar.value) return
+  extracaoId.value = null
+  identificador.value = 'sku'
+  if (!itensPedido.value.length) {
+    itensPedido.value = [
+      {
+        produto_id: null,
+        descricao_original: null,
+        sku: null,
+        descricao: '',
+        quantidade: 1,
+        preco_unitario: 0,
+        status_match: 'manual',
+        preco_tabela: null,
+        politica_id: null,
+        politica_percentual: null,
+        ipi: null
+      }
+    ]
   }
   etapa.value = 'revisao'
 }

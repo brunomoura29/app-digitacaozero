@@ -13,6 +13,15 @@
           aria-label="Sincronizar situações dos pedidos"
           @click="sincronizar"
         />
+        <!-- poucos itens, sem arquivo: vai direto pra digitar os itens -->
+        <BaseButton
+          v-if="auth.podeIncluirModulo('pedidos')"
+          to="/pedidos/novo?modo=manual"
+          variant="secondary"
+          icon-left="heroicons:pencil-square"
+        >
+          Pedido manual
+        </BaseButton>
         <BaseButton v-if="auth.podeIncluirModulo('pedidos')" to="/pedidos/novo" variant="primary" icon-left="heroicons:plus">
           Novo pedido
         </BaseButton>

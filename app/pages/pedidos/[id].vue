@@ -224,9 +224,10 @@
               <BaseButton v-if="podeEditar || pedido.status === 'em_validacao'" to="/pedidos" variant="secondary">
                 Voltar
               </BaseButton>
-              <!-- nova aba: mostra o que está salvo, sem perder o que estiver sendo editado aqui -->
+              <!-- nova aba com a OC; alteração pendente é salva antes, senão a OC sairia sem ela -->
               <BaseButton
                 @click="abrirOrdemCompra"
+                :loading="abrindoOC"
                 variant="ghost"
                 icon-left="heroicons:document-text"
                 class="ml-auto"
@@ -417,6 +418,7 @@ onMounted(async () => {
       form.referencia_id = pedido.value.referencia_id
       // cópia: editar aqui não pode mexer no pedido em memória antes de salvar
       form.informacoes = informacoesDoPedido(pedido.value.dados_extras).map((i) => ({ ...i }))
+      marcarSalvo()
     }
   } catch {
     toast.error('Não foi possível carregar o pedido')
@@ -446,7 +448,15 @@ async function salvarTudo(pedidoId: string) {
     form.itens
   )
   if (atualizado) pedido.value = atualizado
+  marcarSalvo()
 }
+
+// ───── alteração pendente (o que está na tela ≠ o que foi gravado) ─────
+const fotoSalva = ref('')
+function marcarSalvo() {
+  fotoSalva.value = JSON.stringify(form)
+}
+const temAlteracao = computed(() => podeEditar.value && JSON.stringify(form) !== fotoSalva.value)
 
 async function salvar() {
   if (!pedido.value) return
@@ -547,8 +557,32 @@ async function gerarLink() {
   }
 }
 
-function abrirOrdemCompra() {
-  window.open(`/pedidos/ordem-${id}`, '_blank')
+const abrindoOC = ref(false)
+
+/**
+ * A OC lê o pedido gravado no banco — com alteração pendente (ex: itens incluídos e não salvos)
+ * salva antes. A aba abre já no clique (depois de um await o navegador bloquearia como pop-up)
+ * e só recebe o endereço quando o salvamento termina.
+ */
+async function abrirOrdemCompra() {
+  const url = `/pedidos/ordem-${id}`
+  if (!temAlteracao.value || !pedido.value) {
+    window.open(url, '_blank')
+    return
+  }
+  const aba = window.open('', '_blank')
+  abrindoOC.value = true
+  try {
+    await salvarTudo(pedido.value.id)
+    toast.success('Alterações salvas')
+    if (aba) aba.location.href = url
+    else window.open(url, '_blank')
+  } catch (err: any) {
+    aba?.close()
+    toast.error(err?.message || 'Não foi possível salvar o pedido — a Ordem de Compra não foi aberta')
+  } finally {
+    abrindoOC.value = false
+  }
 }
 
 function copiarLink() {

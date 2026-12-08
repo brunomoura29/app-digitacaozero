@@ -448,12 +448,32 @@ async function salvarPrecoNaTabela(idx: number) {
   }
 }
 
+/**
+ * Linha digitada à mão (não veio de arquivo): escolher o produto preenche descrição e SKU com os
+ * do cadastro — no pedido manual a pessoa só escolhe o produto e digita a quantidade. Linha
+ * importada mantém o texto que veio do arquivo; só completa o que estiver vazio.
+ */
+async function preencherDoCadastro(linhaId: string, produtoId: string) {
+  await garantirCatalogo()
+  const produto = produtos.itens.value.find((p) => p.id === produtoId)
+  const idx = linhas.value.findIndex((l) => l._id === linhaId)
+  const linha = linhas.value[idx]
+  if (!produto || idx === -1 || !linha || linha.produto_id !== produtoId) return
+  const digitada = !linha.descricao_original
+  const parcial: Partial<PedidoItemInput> = {}
+  if (digitada || !linha.descricao?.trim()) parcial.descricao = produto.descricao
+  if (digitada || !linha.sku?.trim()) parcial.sku = produto.sku
+  if (linha.ipi == null) parcial.ipi = produto.ipi == null ? null : Number(produto.ipi)
+  if (Object.keys(parcial).length) atualizar(idx, parcial)
+}
+
 /** Ao trocar o produto da linha, busca o preço mais recente na fábrica/lista do pedido. */
 async function onProdutoSelecionado(idx: number, produtoId: string | null) {
   // escolha feita à mão deixa de ser "correspondido" — some o aviso de código duplicado
   atualizar(idx, { produto_id: produtoId, status_match: 'manual', ipi: ipiDoProduto(produtoId) })
   const linhaId = linhas.value[idx]?._id
   if (!linhaId) return
+  if (produtoId) preencherDoCadastro(linhaId, produtoId)
   semPreco.value.delete(linhaId)
   if (produtoId) selecionados.value.delete(linhaId) // já tem produto — sai da lista de "sem cadastro"
   if (!produtoId) {
