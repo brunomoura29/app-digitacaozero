@@ -180,13 +180,16 @@
         </table>
       </section>
 
-      <!-- ───── Observações + totais ───── -->
+      <!-- ───── Observações + resumo pra conferência (discreto, à esquerda) + totais ───── -->
       <section class="flex break-inside-avoid flex-wrap items-start justify-between gap-6">
-        <div class="min-w-0 flex-1 basis-56">
+        <div class="min-w-0 flex-1 basis-56 space-y-4">
           <template v-if="pedido.observacoes">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-shift3-text-muted">Observações</p>
-            <p class="mt-1 whitespace-pre-line text-sm text-shift3-text-secondary">{{ pedido.observacoes }}</p>
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-shift3-text-muted">Observações</p>
+              <p class="mt-1 whitespace-pre-line text-sm text-shift3-text-secondary">{{ pedido.observacoes }}</p>
+            </div>
           </template>
+          <PedidosResumoItens v-if="itens.length" :resumo="resumo" variante="mini" />
         </div>
 
         <div class="ml-auto w-full space-y-2 tabular-nums sm:w-72 print:w-72">
@@ -330,6 +333,20 @@ const linhas = computed<LinhaOC[]>(() => {
 })
 /** Subtotal mostrado: soma dos itens já líquidos (com a condição dentro). */
 const subtotalLiquido = computed(() => Math.round(linhas.value.reduce((s, l) => s + l.total, 0) * 100) / 100)
+
+/** Valor de cada grupo = soma das linhas líquidas, pra fechar com o subtotal da OC. */
+const resumo = computed(() =>
+  resumirPedido(
+    linhas.value.map((l) => ({
+      produtoId: l.item.produto_id,
+      sku: l.item.sku,
+      descricao: l.item.descricao ?? l.item.descricao_original,
+      grupo: l.item.grupo_nome ?? null,
+      quantidade: Number(l.item.quantidade),
+      valor: l.total
+    }))
+  )
+)
 
 /** Colunas Desc. e Unit. líq. só aparecem se algum item saiu diferente da tabela (política ou condição). */
 const temAjuste = computed(() => linhas.value.some((l) => l.pct !== null))

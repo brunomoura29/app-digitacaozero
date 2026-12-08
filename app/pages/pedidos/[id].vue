@@ -134,6 +134,16 @@
           </div>
         </div>
 
+        <!-- Conferência: linhas, SKUs, peças e valor por grupo de produto -->
+        <PedidosResumoItens
+          v-if="form.itens.length"
+          :resumo="resumo"
+          variante="grupos"
+          aviso-sem-grupo
+          class="mt-4 border-t border-shift3-border pt-4"
+          sem-borda
+        />
+
         <!-- Resumo de totais -->
         <div class="mt-4 space-y-2 border-t border-shift3-border pt-4">
           <div class="flex justify-between text-sm">
@@ -370,6 +380,27 @@ const nomeCondicao = computed(() =>
 const subtotal = computed(() => form.itens.reduce((acc, item) => acc + (item.quantidade * item.preco_unitario), 0))
 const valorCondicao = computed(() => valorDaCondicao(subtotal.value, percentualCondicao.value))
 const total = computed(() => subtotal.value + valorCondicao.value + form.frete_valor - form.desconto_valor)
+
+// ───── resumo por grupo (o grupo vem do cadastro do produto) ─────
+const produtos = useProdutos()
+onMounted(() => {
+  produtos.garantirCatalogo().catch(() => {
+    // sem o catálogo o resumo sai sem quebra por grupo — o resto da tela funciona
+  })
+})
+const grupoPorProduto = computed(() => new Map(produtos.itens.value.map((p) => [p.id, p.grupos?.nome ?? null])))
+const resumo = computed(() =>
+  resumirPedido(
+    form.itens.map((item) => ({
+      produtoId: item.produto_id,
+      sku: item.sku,
+      descricao: item.descricao ?? item.descricao_original,
+      grupo: item.produto_id ? (grupoPorProduto.value.get(item.produto_id) ?? null) : null,
+      quantidade: item.quantidade,
+      valor: item.quantidade * item.preco_unitario
+    }))
+  )
+)
 
 onMounted(async () => {
   try {

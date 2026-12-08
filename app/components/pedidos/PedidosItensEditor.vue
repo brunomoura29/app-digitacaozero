@@ -144,14 +144,12 @@
       </div>
     </div>
 
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <BaseButton v-if="!disabled" type="button" variant="secondary" size="sm" icon-left="heroicons:plus" @click="adicionar">
         Adicionar item
       </BaseButton>
       <span v-else />
-      <p class="text-sm text-shift3-text-secondary">
-        Total: <span class="font-semibold text-shift3-text">{{ formatValor(totalGeral) }}</span>
-      </p>
+      <PedidosResumoItens :resumo="resumo" class="ml-auto" />
     </div>
 
     <!-- Cadastro em lote dos itens sem produto no catálogo -->
@@ -621,7 +619,18 @@ function remover(idx: number) {
   emitir()
 }
 
-const totalGeral = computed(() => linhas.value.reduce((soma, l) => soma + l.quantidade * l.preco_unitario, 0))
+const resumo = computed(() =>
+  resumirPedido(
+    linhas.value.map((l) => ({
+      produtoId: l.produto_id,
+      sku: l.sku,
+      descricao: l.descricao ?? l.descricao_original,
+      grupo: null,
+      quantidade: l.quantidade,
+      valor: l.quantidade * l.preco_unitario
+    }))
+  )
+)
 
 function formatValor(v: number) {
   return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

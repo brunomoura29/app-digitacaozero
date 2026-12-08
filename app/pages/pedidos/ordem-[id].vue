@@ -41,7 +41,7 @@ definePageMeta({ layout: false, title: 'Ordem de Compra' })
 
 const route = useRoute()
 const supabase = useSupabaseClient()
-const { buscarUm, buscarItens } = usePedidos()
+const { buscarUm, buscarItensDaOC } = usePedidos()
 const { buscar: buscarEmpresa } = useEmpresa()
 const toast = useToast()
 
@@ -61,7 +61,7 @@ onMounted(async () => {
     if (!pedido.value) return
 
     const [itensPedido, dadosEmpresa, dadosCliente] = await Promise.all([
-      buscarItens(id),
+      buscarItensDaOC(id),
       buscarEmpresa(),
       supabase
         .from('clientes')

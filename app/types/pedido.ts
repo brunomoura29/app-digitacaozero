@@ -23,6 +23,11 @@ export interface PedidoItem {
   politica_percentual: number | null
   /** % IPI do produto quando ele foi escolhido no pedido (informativo, fora do total). */
   ipi: number | null
+  /**
+   * Nome do grupo do produto, do cadastro atual (não é guardado no item) — só vem na leitura
+   * da OC (`buscarItensDaOC` e a RPC do link público). Fica fora do que é gravado.
+   */
+  grupo_nome?: string | null
 }
 
 export interface Pedido {

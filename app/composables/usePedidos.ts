@@ -50,6 +50,20 @@ export function usePedidos() {
     return (data as unknown as PedidoItem[]) ?? []
   }
 
+  /** Itens pra Ordem de Compra: os mesmos, mais o nome do grupo do produto (resumo por grupo). */
+  async function buscarItensDaOC(pedidoId: string): Promise<PedidoItem[]> {
+    const { data, error } = await supabase
+      .from('pedidos_itens')
+      .select('*, produtos(grupos(nome))')
+      .eq('pedido_id', pedidoId)
+      .order('posicao', { ascending: true })
+    if (error) throw error
+    return ((data as any[]) ?? []).map(({ produtos, ...item }) => ({
+      ...item,
+      grupo_nome: produtos?.grupos?.nome ?? null
+    })) as PedidoItem[]
+  }
+
   /** Cria o pedido (cabeçalho + itens) atomicamente e devolve o id criado. */
   async function criar(dados: PedidoInput): Promise<string> {
     const { data, error } = await supabase.rpc('criar_pedido', {
@@ -162,5 +176,5 @@ export function usePedidos() {
     itens.value = itens.value.filter((p) => p.id !== id)
   }
 
-  return { itens, carregando, filtros, carregar, porId, buscarUm, buscarItens, criar, atualizar, atualizarComItens, validar, voltarParaRascunho, decidirManual, remover }
+  return { itens, carregando, filtros, carregar, porId, buscarUm, buscarItens, buscarItensDaOC, criar, atualizar, atualizarComItens, validar, voltarParaRascunho, decidirManual, remover }
 }
